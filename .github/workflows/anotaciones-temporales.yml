@@ -1,0 +1,24 @@
+
+name: Pruebas de anotaciones temporales
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "crates/casual-doc-transaction/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/anotaciones-temporales.yml"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Ejecutar pruebas
+        run: cargo test -p casual-doc-transaction a_tracked_annotation_range --no-fail-fast
