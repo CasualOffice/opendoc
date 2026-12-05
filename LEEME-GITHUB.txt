@@ -1,0 +1,24 @@
+LABORATORIO — EJECUTAR LAS PRUEBAS EN GITHUB ACTIONS
+
+Qué incluye:
+1. anotaciones-temporales.patch: añade dos pruebas unitarias al motor de transacciones.
+2. .github/workflows/anotaciones-temporales.yml: configura una ejecución gratuita en GitHub Actions.
+
+IMPORTANTE
+- No modifica el repositorio original por sí solo.
+- Las pruebas aún no están verificadas; este flujo sirve precisamente para ejecutarlas.
+- GitHub Actions ejecutará el trabajo cuando el cambio esté en una rama del repositorio y se haga push, al abrir/actualizar un PR, o manualmente desde la pestaña Actions.
+
+PASOS PARA ACTIVARLO
+1. En una copia o fork propio del repositorio OpenDoc, aplicar anotaciones-temporales.patch desde la raíz del repositorio.
+2. Copiar .github/workflows/anotaciones-temporales.yml a la carpeta .github/workflows/ del repositorio.
+3. Guardar ambos cambios en una rama y subirlos a GitHub.
+4. Abrir la pestaña Actions y entrar en “Pruebas de anotaciones temporales”.
+
+Resultado esperado
+El trabajo ejecuta:
+cargo test -p casual-doc-transaction a_tracked_annotation_range --locked -- --nocapture
+
+Si falla, GitHub mostrará el error y el nombre de la prueba. Si pasa, ambas pruebas quedarán verificadas en ese entorno.
+
+No se requiere instalar Rust en Windows. GitHub proporciona el entorno de ejecución.
