@@ -5,20 +5,30 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - ".github/workflows/anotaciones-temporales.yml"
+      - ".github/patches/anotaciones-temporales.patch"
       - "crates/casual-doc-transaction/**"
       - "Cargo.toml"
       - "Cargo.lock"
-      - ".github/workflows/anotaciones-temporales.yml"
+
+permissions:
+  contents: read
 
 jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Instalar Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Instalar Rust estable
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
 
-      - name: Ejecutar pruebas
+      - name: Comprobar y aplicar pruebas del laboratorio
+        run: |
+          git apply --check .github/patches/anotaciones-temporales.patch
+          git apply .github/patches/anotaciones-temporales.patch
+
+      - name: Ejecutar pruebas de anotaciones temporales
         run: cargo test -p casual-doc-transaction a_tracked_annotation_range --no-fail-fast
+
