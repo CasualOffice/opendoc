@@ -1,0 +1,96 @@
+--- a/crates/casual-doc-transaction/src/lib.rs
++++ b/crates/casual-doc-transaction/src/lib.rs
+@@ -2259,6 +2259,93 @@
+         );
+     }
+ 
++    #[test]
++    fn a_tracked_annotation_range_follows_an_insertion_and_its_undo() {
++        let (mut doc, nodes, mut ids) = document(1);
++        let mut log = RevisionLog::default();
++        log.apply(&mut doc, typing(1, log.head(), nodes[0], 0, "hello"))
++            .expect("seed text");
++
++        // The annotation initially covers "llo". Its start points inward (After),
++        // while its end points inward (Before), so text inserted exactly at either
++        // edge is not accidentally absorbed into the annotation.
++        let inserted = log
++            .apply(&mut doc, typing(2, log.head(), nodes[0], 2, "XY"))
++            .expect("insert at annotation start");
++        let forward = inserted.position_map().clone();
++        let start = Position::new(nodes[0], 2, Affinity::After);
++        let end = Position::new(nodes[0], 5, Affinity::Before);
++        let mapped_start = forward.map_tracked(start);
++        let mapped_end = forward.map_tracked(end);
++        assert!(!mapped_start.removed);
++        assert!(!mapped_end.removed);
++        assert_eq!(mapped_start.position.offset, 4);
++        assert_eq!(mapped_end.position.offset, 7);
++        assert_eq!(text_of(&doc, nodes[0]), "heXYllo");
++
++        // Undo is itself a new transaction and therefore emits a reverse position map.
++        let group = log.undo_target().expect("insert is undoable");
++        undo_group(&mut log, &mut doc, &mut ids, group);
++        let undo_map = log.commits().last().expect("undo commit").position_map();
++        let restored_start = undo_map.map_tracked(mapped_start.position);
++        let restored_end = undo_map.map_tracked(mapped_end.position);
++        assert!(!restored_start.removed);
++        assert!(!restored_end.removed);
++        assert_eq!(restored_start.position.offset, 2);
++        assert_eq!(restored_end.position.offset, 5);
++        assert_eq!(text_of(&doc, nodes[0]), "hello");
++
++        // Redo is also a new commit. Its map must move the restored range forward again.
++        let redone_group = log.redo_target().expect("redo is available");
++        let redo = transaction(
++            TransactionId::new(9_001),
++            log.head(),
++            "Typing",
++            log.inverse_of(redone_group),
++        )
++        .with_origin(Origin::Redo { group: redone_group });
++        log.apply(&mut doc, redo).expect("redo applies");
++        let redo_map = log.commits().last().expect("redo commit").position_map();
++        let redone_start = redo_map.map_tracked(restored_start.position);
++        let redone_end = redo_map.map_tracked(restored_end.position);
++        assert!(!redone_start.removed);
++        assert!(!redone_end.removed);
++        assert_eq!(redone_start.position.offset, 4);
++        assert_eq!(redone_end.position.offset, 7);
++        assert_eq!(text_of(&doc, nodes[0]), "heXYllo");
++    }
++
++    #[test]
++    fn a_tracked_annotation_range_adjusts_after_a_partial_deletion() {
++        let (mut doc, nodes, _ids) = document(1);
++        let mut log = RevisionLog::default();
++        log.apply(&mut doc, typing(1, log.head(), nodes[0], 0, "abcdefgh"))
++            .expect("seed text");
++
++        // Delete "de" from [3, 5). The annotation spans [2, 7), so its end
++        // must contract by two bytes while its start remains stable.
++        let deletion = transaction(
++            TransactionId::new(2),
++            log.head(),
++            "Delete",
++            vec![Operation::DeleteText {
++                range: EditRange {
++                    start: Pos::new(nodes[0], 3),
++                    end: Pos::new(nodes[0], 5),
++                },
++            }],
++        );
++        let commit = log.apply(&mut doc, deletion).expect("deletion applies");
++        let map = commit.position_map();
++        let start = map.map_tracked(Position::new(nodes[0], 2, Affinity::After));
++        let end = map.map_tracked(Position::new(nodes[0], 7, Affinity::Before));
++        assert!(!start.removed);
++        assert!(!end.removed);
++        assert_eq!(start.position.offset, 2);
++        assert_eq!(end.position.offset, 5);
++        assert_eq!(text_of(&doc, nodes[0]), "abcfgh");
++    }
++
+     // ---- AI turns (`Coalesce::Join`, `docs/183` §23) ------------------------------------
+ 
+     /// Undoes `group` the way the editor does: the selective inverse, as an Undo commit.
