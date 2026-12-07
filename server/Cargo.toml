@@ -32,7 +32,7 @@ serde.workspace = true
 # algorithm, no parameters to negotiate, and no RSA padding or ECDSA nonce to get wrong. Only the
 # relay links these; nothing under `crates/` does, so no embedder's bundle carries them.
 base64 = { version = "0.22.1", default-features = false, features = ["alloc"] }
-ed25519-dalek = { version = "2.2.0", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3.0.0", default-features = false }
 serde_json.workspace = true
 
 [dev-dependencies]
